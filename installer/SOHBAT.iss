@@ -1,4 +1,4 @@
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #error "Build using scripts/build-installer.ps1 so the version matches the app."
 #endif
 #ifndef PayloadDir
@@ -26,7 +26,7 @@ MinVersion=10.0.19041
 UninstallDisplayIcon={app}\SOHBAT.exe
 SetupIconFile=..\sohbat\assets\brand\app.ico
 WizardSmallImageFile={#PayloadDir}\logo.bmp
-LicenseFile=..\LICENSE
+LicenseFile=LICENSE-DISTRIBUTION.txt
 WizardStyle=modern
 WizardSizePercent=120,120
 DisableWelcomePage=no
@@ -44,10 +44,12 @@ VersionInfoDescription=SOHBAT offline dictation installer
 [Files]
 Source: "..\dist\SOHBAT\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PayloadDir}\models\tiny-streaming-en\*"; DestDir: "{app}\models\tiny-streaming-en"; Flags: ignoreversion
+Source: "{#PayloadDir}\models\tinyasr-en-fa\*"; DestDir: "{app}\models\tinyasr-en-fa"; Flags: ignoreversion
 Source: "{#PayloadDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSE-DISTRIBUTION.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\banner.bmp"; Flags: dontcopy
 Source: "..\sohbat\assets\fonts\Inter.ttf"; Flags: dontcopy
 

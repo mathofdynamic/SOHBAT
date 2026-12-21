@@ -5,6 +5,11 @@ from typing import Any
 from pynput import keyboard
 
 
+def pretty_shortcut(chord: str) -> str:
+    names = {'<ctrl>': 'Ctrl', '<cmd>': 'Windows', '<alt>': 'Alt', '<shift>': 'Shift', '<space>': 'Space'}
+    return ' + '.join(names.get(part, part.strip('<>').upper()) for part in chord.split('+'))
+
+
 class Gesture:
     def __init__(self, callback, mode="hold", clock=time.monotonic):
         self.callback, self.mode, self.clock = callback, mode, clock

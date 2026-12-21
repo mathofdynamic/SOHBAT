@@ -16,3 +16,5 @@ models/
 *.egg-info/
 .coverage
 htmlcov/
+
+sohbat/engine/native/

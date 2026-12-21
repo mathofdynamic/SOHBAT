@@ -4,11 +4,41 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QCursor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QFont,
+    QFontMetrics,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QTextOption,
+)
 from PySide6.QtWidgets import QApplication, QWidget
 
 from sohbat.backdrop_windows import DesktopBackdrop
-from sohbat.ui.typography import install_font
+from sohbat.ui.typography import install_font, ui_font
+
+
+def is_rtl(text: str) -> bool:
+    """True when the first letter is Arabic-script (Persian), so the line reads right to left."""
+    for char in text:
+        if '؀' <= char <= 'ۿ' or 'ﭐ' <= char <= '﻿':
+            return True
+        if char.isalpha():
+            return False
+    return False
+
+
+def keep_tail(text: str, metrics, width: int) -> str:
+    """Drop whole words from the start until the newest words fit, in either direction."""
+    if metrics.horizontalAdvance(text) <= width:
+        return text
+    words = text.split()
+    while len(words) > 1 and metrics.horizontalAdvance('… ' + ' '.join(words)) > width:
+        words.pop(0)
+    return metrics.elidedText('… ' + ' '.join(words), Qt.TextElideMode.ElideRight, width)
 
 
 class Spring:
@@ -39,6 +69,9 @@ class Pill(QWidget):
         self.alpha = Spring(0, 36)
         self.reduced_motion = False
         self.reduced_transparency = False
+        self.language = 'en'
+        self.text_font = ui_font(13, QFont.Weight.Medium)
+        self.badge_font = ui_font(10, QFont.Weight.DemiBold)
         self.closing = False
         self.last_tick = time.perf_counter()
         self.timer = QTimer(self)
@@ -54,7 +87,8 @@ class Pill(QWidget):
         if application is not None:
             application.aboutToQuit.connect(self.backdrop.close)
 
-    def configure(self, reduced_motion=False, reduced_transparency=False):
+    def configure(self, reduced_motion=False, reduced_transparency=False, language='en'):
+        self.language = language
         enabled = ctypes.c_int(1)
         ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(enabled), 0)
         self.reduced_motion = reduced_motion or not bool(enabled.value)
@@ -74,8 +108,12 @@ class Pill(QWidget):
     def show_state(self, state, text=''):
         changed = state != self.state or (state in ('done', 'error') and text != self.text) or not self.isVisible() or self.closing
         self.state, self.text = state, text
-        widths = {'listening': 400, 'processing': 210, 'done': 178, 'error': 460}
-        self.width_spring.target = widths.get(state, 300)
+        if state == 'listening':
+            self.width_spring.target = 440
+        else:
+            # Grow to fit short status messages instead of cutting them off.
+            minimum = {'processing': 210, 'done': 178, 'error': 300}.get(state, 300)
+            self.width_spring.target = min(480, max(minimum, QFontMetrics(self.text_font).horizontalAdvance(text) + 92))
         self.height_spring.target = 56
         self.alpha.target = 1
         self.closing = False
@@ -163,18 +201,44 @@ class Pill(QWidget):
         else:
             painter.drawLine(QPointF(x+6, center-7), QPointF(x+6, center+2))
             painter.drawPoint(QPointF(x+6, center+7))
-        font = QFont('Inter')
-        font.setPixelSize(13)
-        font.setWeight(QFont.Weight.Medium)
-        painter.setFont(font)
+        painter.setFont(self.text_font)
         label = self.text or {'listening': 'Listening…', 'processing': 'Finishing…', 'done': 'Inserted', 'error': 'Please try again'}.get(self.state, '')
+        right = rect.right()-22
         if self.state == 'listening':
-            label = label[-43:]
-        text_rect = QRectF(rect.left()+58, rect.top(), max(0, width-80), height)
-        label = painter.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, int(text_rect.width()))
-        gradient = QLinearGradient(text_rect.topLeft(), text_rect.topRight())
-        gradient.setColorAt(0, QColor(245, 247, 252, 150 if self.state == 'listening' and self.text else 255))
+            right = self.draw_badge(painter, rect, opacity*reveal) - 10
+        text_rect = QRectF(rect.left()+58, rect.top(), max(0.0, right-(rect.left()+58)), height)
+        rtl = is_rtl(label)
+        live = self.state == 'listening' and bool(self.text)
+        metrics = painter.fontMetrics()
+        if live:
+            label = keep_tail(label, metrics, int(text_rect.width()))
+        else:
+            label = metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(text_rect.width()))
+        start, end = (text_rect.topRight(), text_rect.topLeft()) if rtl else (text_rect.topLeft(), text_rect.topRight())
+        gradient = QLinearGradient(start, end)
+        gradient.setColorAt(0, QColor(245, 247, 252, 150 if live else 255))
         gradient.setColorAt(.12, QColor('#f5f7fc'))
         gradient.setColorAt(1, QColor('#f5f7fc'))
         painter.setPen(QPen(gradient, 1))
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label)
+        option = QTextOption(Qt.AlignmentFlag.AlignVCenter |
+                             (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft) |
+                             Qt.AlignmentFlag.AlignAbsolute)
+        option.setTextDirection(Qt.LayoutDirection.RightToLeft if rtl else Qt.LayoutDirection.LeftToRight)
+        option.setWrapMode(QTextOption.WrapMode.NoWrap)
+        painter.drawText(text_rect, label, option)
+
+    def draw_badge(self, painter, rect, opacity):
+        """The active language, so bilingual users can see what they are dictating in. Returns its left edge."""
+        text = self.language.upper()
+        painter.save()
+        painter.setOpacity(opacity * .9)
+        painter.setFont(self.badge_font)
+        width = painter.fontMetrics().horizontalAdvance(text) + 12
+        badge = QRectF(rect.right()-18-width, rect.center().y()-9, width, 18)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(131, 183, 255, 46))
+        painter.drawRoundedRect(badge, 9, 9)
+        painter.setPen(QColor('#a9cbff'))
+        painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, text)
+        painter.restore()
+        return badge.left()

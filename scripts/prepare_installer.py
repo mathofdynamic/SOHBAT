@@ -1,5 +1,6 @@
 ﻿"""Validate and stage the offline model, artwork and notices for Inno Setup."""
 import base64
+import hashlib
 import importlib.metadata
 import json
 import shutil
@@ -13,7 +14,7 @@ from moonshine_voice.download import _stt_dependency_manifest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 
-from sohbat import __version__
+from sohbat import __version__, persian_model
 from sohbat.config import Config
 
 stage = Path('.perfection/installer-payload').resolve()
@@ -33,6 +34,18 @@ for item in manifest['groups'][0]['files']:
         raise SystemExit(f'Model integrity mismatch: {item["name"]}')
     shutil.copy2(path, model_dest/path.name)
 (stage/'model-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+
+# Persian (tinyasr en-fa): fetched once into models/ (or the user's model folder), verified by SHA-256.
+persian_root = Path('models')
+if not persian_model.is_installed(persian_root/persian_model.FOLDER_NAME):
+    persian_model.download(persian_root)
+persian_dest = stage/'models'/persian_model.FOLDER_NAME
+persian_dest.mkdir(parents=True, exist_ok=True)
+for name, expected in persian_model.FILES.items():
+    path = persian_root/persian_model.FOLDER_NAME/name
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise SystemExit(f'Persian model integrity mismatch: {name}')
+    shutil.copy2(path, persian_dest/name)
 banner = QImage('docs/assets/banner.png')
 if banner.isNull() or not banner.scaledToWidth(1800, Qt.TransformationMode.SmoothTransformation).save(str(stage/'banner.bmp')):
     raise SystemExit('Could not prepare banner bitmap')

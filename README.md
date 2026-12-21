@@ -4,13 +4,13 @@
 
 **Local push-to-talk dictation for Windows.** Hold **Ctrl + Windows**, speak, then release both keys to insert your words into the focused text field.
 
-SOHBAT runs Moonshine Tiny Streaming on your computer. After the initial dependency and model download, normal dictation works offline. No account, cloud transcription, or API key is required.
+SOHBAT runs Moonshine Tiny Streaming on your computer for English, and [tinyasr](https://github.com/dkaraush/tinyasr) for Persian. After the initial dependency and model download, normal dictation works offline. No account, cloud transcription, or API key is required.
 
-> English only. Windows 11 has been tested.
+> English and Persian (Farsi). Windows 11 has been tested.
 
 ## Install on Windows
 
-Download [SOHBAT Setup 0.1.3 for Windows x64](https://github.com/mathofdynamic/SOHBAT/releases/download/v0.1.3/SOHBAT-Setup-0.1.3-windows-x64.exe) from the [release page](https://github.com/mathofdynamic/SOHBAT/releases/tag/v0.1.3). The installer includes the English model and Python runtime; no separate download is needed. It is unsigned, so Windows may display a publisher warning. Verify the download against the release's `SHA256SUMS.txt`.
+Download [SOHBAT Setup 0.2.0 for Windows x64](https://github.com/mathofdynamic/SOHBAT/releases/download/v0.2.0/SOHBAT-Setup-0.2.0-windows-x64.exe) from the [release page](https://github.com/mathofdynamic/SOHBAT/releases/tag/v0.2.0). The installer includes the English Tiny Streaming model, the Persian model and the Python runtime; no separate download is needed. It is unsigned, so Windows may display a publisher warning. Verify the download against the release's `SHA256SUMS.txt`.
 
 Installation is per user and does not require administrator access. Open SOHBAT from Start, then use its tray icon for Settings. Enable **Launch SOHBAT when I sign in** to start with Windows.
 
@@ -26,7 +26,9 @@ Settings and logs remain in `%LOCALAPPDATA%\SOHBAT`; the default installation is
 - Clipboard paste with clipboard restoration, plus a simulated-typing option.
 - Browser and Electron editor compatibility, with focused-window checks.
 - Offline cleanup of whitespace, capitalization, punctuation, and optional filler removal.
-- Compact Inter settings, light/dark themes, microphone selection, a test field, and optional Windows startup.
+- English and Persian dictation, switchable from the tray menu without restarting.
+- Right-to-left Persian text in the overlay, rendered with the bundled Vazirmatn font, and a language badge while you speak.
+- Compact settings, light/dark themes, microphone selection remembered by device name, a test field, and optional Windows startup.
 - One model loaded at startup and kept warm between recordings.
 
 ![SOHBAT recording settings](docs/assets/settings-light.png)
@@ -54,7 +56,7 @@ For a console launch:
 .venv/Scripts/python -m sohbat
 ```
 
-The app lives in the system tray. Click or double-click its icon to open Settings, or right-click and choose **Settings**; **Pause** suspends the shortcut; **Quit** shuts down the worker and microphone.
+The app lives in the system tray. Click or double-click its icon to open Settings. Right-click for **Settings**, **Language** (English or Persian, applied immediately), **Pause dictation** / **Resume dictation** (the icon greys out while paused), and **Quit SOHBAT**.
 
 ### Using the shortcut
 
@@ -76,7 +78,7 @@ The downloader requests **English, `ModelArch.TINY_STREAMING`, architecture 2** 
 
 For a manual download, use the eight files listed in [the model guide](docs/MODELS.md). Place them together under `models/tiny-streaming-en`, then run the path-configuration command in that guide. Model weights are excluded from this repository.
 
-Small Streaming and Medium Streaming use architecture numbers **4** and **5**. Swapping currently requires changing the downloader and engine constructor together, downloading the corresponding model, and restarting. The settings window does not offer model switching. Other languages, including Persian, are not supported in this version.
+Small Streaming and Medium Streaming use architecture numbers **4** and **5**; download and switch them from Settings → Language (see below).
 
 ## Local installation and updates
 
@@ -126,7 +128,7 @@ Finalization time is **not** release-to-paste latency. Cold process-to-ready tim
 
 ## Current limitations
 
-- English-only Moonshine engine; no multilingual or Whisper engine yet.
+- English (Moonshine) and Persian (tinyasr) only; one language is active at a time.
 - Editable-focus detection varies by application. Elevated targets and some custom editors can reject paste.
 - Microphone unplug/reconnect recovery, five-minute cap/toggle synchronization, and fallback resampling need broader real-world testing.
 - A model-load failure currently requires correcting the model path and relaunching.
@@ -153,7 +155,7 @@ docs/              Model instructions, branding and README assets
 
 ## Credits and license
 
-SOHBAT source is licensed under [MIT](LICENSE). Speech recognition uses [Moonshine Voice](https://github.com/moonshine-ai/moonshine). Inter is bundled under its [SIL Open Font License](sohbat/assets/fonts/OFL.txt).
+SOHBAT's own source is licensed under [MIT](LICENSE). Speech recognition uses [Moonshine Voice](https://github.com/moonshine-ai/moonshine) for English and [tinyasr](https://github.com/dkaraush/tinyasr) for Persian. tinyasr and its models are GPL-3.0-or-later, so distributed builds that include `tinyasr.dll` are provided as a whole under GPL-3.0-or-later; see [third-party notices](installer/THIRD_PARTY_NOTICES.md). Inter and [Vazirmatn](https://github.com/rastikerdar/vazirmatn) are bundled under their SIL Open Font Licenses ([Inter](sohbat/assets/fonts/OFL.txt), [Vazirmatn](sohbat/assets/fonts/Vazirmatn-OFL.txt)).
 
 The microphone logo and banner were created with image generation for this project. See [branding notes](docs/BRANDING.md). Model weights and third-party dependencies retain their own licenses.
 
@@ -169,4 +171,16 @@ Run `.venv/Scripts/python scripts/verify_backdrop.py` for a controlled desktop-p
 
 ### Download and switch models
 
-Open Settings ? Models. Choose Tiny Streaming (fastest), Small Streaming, or Medium Streaming, then **Download and use**. Progress appears in Settings. Downloads require internet; recognition remains offline. A successful switch is saved immediately and applies without restarting. If loading fails, the current model remains active. Finish recording before switching. All three choices are English only.
+Open Settings → Language and keep **English** selected. Choose Tiny Streaming (fastest), Small Streaming, or Medium Streaming, then **Download and use**. Progress appears in Settings. Downloads require internet; recognition remains offline. A successful switch is saved immediately and applies without restarting. If loading fails, the current model remains active. Finish recording before switching. All three choices are English only.
+
+### Persian (Farsi) dictation
+
+The installer already includes the Persian model: choose **Language → Persian (فارسی)** in the tray menu, or **Use Persian** in Settings → Language. When running from source, Settings → Language → **Download and use** downloads the tinyasr `en-fa` model (about 29 MB compressed, from a pinned upstream commit, checked against SHA-256) into `%LOCALAPPDATA%\SOHBAT\models\tinyasr-en-fa`. The switch applies without restarting. Recognition is offline and adds Persian punctuation and digits. English capitalization is skipped for Persian text. Switch back by choosing **English** and **Download and use**; already downloaded models are reused.
+
+Running from source also needs the tinyasr library, built with the Rust MSVC toolchain:
+
+```powershell
+./scripts/build-tinyasr.ps1
+```
+
+This fetches tinyasr's source at the pinned commit and writes `sohbat/engine/native/tinyasr.dll`. `scripts/package.ps1` refuses to build without it.

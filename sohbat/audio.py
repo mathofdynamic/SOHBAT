@@ -5,7 +5,43 @@ from typing import Any
 
 import numpy as np
 import sounddevice as sd
-from scipy.signal import resample_poly
+
+
+def rescan_devices() -> None:
+    """PortAudio lists devices once at start-up; re-initialise it to see plugged-in hardware.
+    Only call this while no stream is open."""
+    sd._terminate()
+    sd._initialize()
+
+
+def device_name(index: int | None) -> str:
+    if index is None:
+        return ""
+    try:
+        return str(sd.query_devices(index)["name"])
+    except (sd.PortAudioError, OSError, ValueError, IndexError):
+        return ""
+
+
+def resolve_device(index: int | None, name: str = "") -> int | None:
+    """Find the saved microphone again. Device numbers change when hardware is plugged in or out.
+    Falls back to the system default (None) when the device is gone."""
+    if not name:
+        return index
+    for attempt in range(2):
+        try:
+            devices = list(sd.query_devices())
+        except (sd.PortAudioError, OSError):
+            return None
+        inputs = [i for i, device in enumerate(devices)
+                  if device["name"] == name and device["max_input_channels"] > 0]
+        if index in inputs:
+            return index
+        found = inputs[0] if inputs else None
+        if found is not None or attempt:
+            return found
+        rescan_devices()
+    return None
 
 
 class Microphone:
@@ -47,6 +83,9 @@ class Microphone:
             return np.empty(0, dtype=np.float32)
         samples = np.concatenate(blocks)
         if self.rate != 16000:
+            from scipy.signal import (
+                resample_poly,  # ~1 s import; only needed for devices without 16 kHz
+            )
             divisor = gcd(self.rate, 16000)
             samples = resample_poly(samples, 16000 // divisor, self.rate // divisor)
         return np.asarray(samples, dtype=np.float32)
